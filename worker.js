@@ -145,39 +145,40 @@ async function jamendoSearch(env, q, limit) {
   }
 }
 
+
 async function appleSearch(q, limit) {
   if (!q.trim()) return [];
 
-  const countries = ["ph", "us", "kr"];
+  const api = new URL("https://itunes.apple.com/search");
+  api.searchParams.set("term", q);
+  api.searchParams.set("country", "ph");
+  api.searchParams.set("entity", "song");
+  api.searchParams.set("limit", String(Math.min(limit, 30)));
 
-  const searches = await Promise.allSettled(
-    countries.map(async country => {
-      const api = new URL("https://itunes.apple.com/search");
-      api.searchParams.set("term", q);
-      api.searchParams.set("country", country);
-      api.searchParams.set("entity", "song");
-      api.searchParams.set("limit", String(Math.min(limit, 20)));
+  const response = await fetch(api, {
+    headers: { "Accept": "application/json" }
+  });
 
-      const response = await fetch(api);
-      if (!response.ok) throw new Error(`Apple ${country.toUpperCase()} HTTP ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Apple API HTTP ${response.status}`);
+  }
 
-      const data = await response.json();
-      return (data.results || []).map(t => ({
-        id: "apple:" + String(t.trackId),
-        title: String(t.trackName || "Unknown Track"),
-        artist: String(t.artistName || "Unknown Artist"),
-        album: String(t.collectionName || ""),
-        duration: Number(t.trackTimeMillis || 0) / 1000,
-        artworkURL: t.artworkUrl100 || undefined,
-        format: "metadata",
-        audioQuality: "METADATA",
-        source: "Apple Music Catalogue",
-        genre: String(t.primaryGenreName || ""),
-        trackURL: t.trackViewUrl || "",
-        playable: false
-      }));
-    })
-  );
+  const data = await response.json();
+
+  return (data.results || []).map(t => ({
+    id: "apple:" + String(t.trackId),
+    title: String(t.trackName || "Unknown Track"),
+    artist: String(t.artistName || "Unknown Artist"),
+    album: String(t.collectionName || ""),
+    duration: Number(t.trackTimeMillis || 0) / 1000,
+    artworkURL: t.artworkUrl100 || undefined,
+    format: "metadata",
+    audioQuality: "METADATA",
+    source: "Apple Music Catalogue",
+    trackURL: t.trackViewUrl || "",
+    playable: false
+  }));
+}
 
   const tracks = searches
     .filter(r => r.status === "fulfilled")
