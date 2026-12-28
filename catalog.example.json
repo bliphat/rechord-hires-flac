@@ -1,0 +1,13 @@
+{
+  "tracks": [
+    {
+      "key": "music/artist/album/track.flac",
+      "title": "Replace with your track title",
+      "artist": "Replace with artist",
+      "album": "Replace with album",
+      "duration": 245,
+      "sampleRate": 44100,
+      "bitDepth": 16
+    }
+  ]
+}

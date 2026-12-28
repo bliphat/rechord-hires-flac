@@ -1,0 +1,8 @@
+name = "rechord-hires-flac"
+main = "src/worker.js"
+compatibility_date = "2026-12-28"
+
+# Optional private R2 library binding:
+# [[r2_buckets]]
+# binding = "MUSIC"
+# bucket_name = "rechord-flac-library"
