@@ -99,40 +99,89 @@ async function personalSearch(env, q, limit) {
 
 async function archiveSearch(q, limit) {
   if (!q.trim()) return [];
-  const query = `mediatype:audio AND format:FLAC AND (title:("${q}") OR creator:("${q}"))`;
-  const api = new URL("https://archive.org/advancedsearch.php");
-  api.searchParams.set("q", query);
-  for (const field of ["identifier", "title", "creator"])
-    api.searchParams.append("fl[]", field);
-  api.searchParams.set("rows", String(Math.min(limit * 3, 24)));
-  api.searchParams.set("output", "json");
-  const response = await fetch(api);
-  if (!response.ok) return [];
-  const docs = (await response.json())?.response?.docs || [];
+
+  const clean = q
+    .trim()
+    .replace(/[+\-!(){}\[\]^"~*?:\\/]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!clean) return [];
+
+  const terms = clean.split(" ").filter(Boolean);
+  const fields = ["title", "creator", "subject", "description"];
+
+  // Try exact phrase first, then a broader all-words search.
+  const queries = [
+    `mediatype:audio AND (${fields
+      .map((field) => `${field}:"${clean}"`)
+      .join(" OR ")})`,
+    `mediatype:audio AND (${fields
+      .map((field) => `${field}:(${terms.join(" AND ")})`)
+      .join(" OR ")})`,
+  ];
+
+  const documents = new Map();
+
+  for (const query of queries) {
+    try {
+      const api = new URL("https://archive.org/advancedsearch.php");
+      api.searchParams.set("q", query);
+
+      for (const field of ["identifier", "title", "creator"])
+        api.searchParams.append("fl[]", field);
+
+      api.searchParams.set("rows", String(Math.min(limit * 8, 100)));
+      api.searchParams.set("output", "json");
+
+      const response = await fetch(api);
+      if (!response.ok) continue;
+
+      const docs = (await response.json())?.response?.docs || [];
+
+      for (const doc of docs) {
+        if (doc.identifier)
+          documents.set(doc.identifier, doc);
+      }
+    } catch {}
+  }
+
   const results = [];
-  for (const doc of docs) {
-    if (results.length >= limit || !doc.identifier) break;
+
+  for (const doc of documents.values()) {
+    if (results.length >= limit) break;
+
     try {
       const mr = await fetch(
         `https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`
       );
+
       if (!mr.ok) continue;
+
       const meta = await mr.json();
       const license =
-        meta?.metadata?.licenseurl || meta?.metadata?.rights || "";
+        meta?.metadata?.licenseurl ||
+        meta?.metadata?.rights ||
+        "";
+
       if (!licenseAllowed(license)) continue;
+
       const files = (meta.files || [])
-        .filter(
-          (f) =>
-            String(f.name || "")
-              .toLowerCase()
-              .endsWith(".flac") &&
-            !f.private &&
+        .filter((f) => {
+          const name = String(f.name || "").toLowerCase();
+
+          return (
+            name.endsWith(".flac") &&
+            String(f.private).toLowerCase() !== "true" &&
             f.source !== "metadata"
-        )
+          );
+        })
         .sort((a, b) => Number(b.size || 0) - Number(a.size || 0));
+
       if (!files.length) continue;
+
       const file = files[0];
+
       results.push({
         id: "ia:" + enc(doc.identifier + "|" + file.name),
         title: String(doc.title || doc.identifier),
@@ -141,7 +190,7 @@ async function archiveSearch(q, limit) {
           : String(doc.creator || "Unknown Artist"),
         album: String(doc.identifier),
         duration: Number(file.length || 0),
-        artworkURL: `https://archive.org/services/img/${encodeURIComponent( doc.identifier )}`,
+        artworkURL: `https://archive.org/services/img/${encodeURIComponent(doc.identifier)}`,
         format: "flac",
         audioQuality: "LOSSLESS",
         source: "Internet Archive (declared open license)",
@@ -149,6 +198,7 @@ async function archiveSearch(q, limit) {
       });
     } catch {}
   }
+
   return results;
 }
 
