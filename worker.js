@@ -18,7 +18,7 @@ const MANIFEST = {
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8",
-    "access-control-allow-origin": "*", "cache-control": "public, max-age=60" }
+    "access-control-allow-origin": "*", "cache-control": "no-store" }
 });
 
 function enc(s) {
@@ -78,7 +78,8 @@ async function archiveSearch(q, limit) {
   const docs = (await response.json())?.response?.docs || [];
   const results = [];
   for (const doc of docs) {
-    if (results.length >= limit || !doc.identifier) break;
+    if (results.length >= limit) break;
+if (!doc.identifier) continue;
     try {
       const mr = await fetch(`https://archive.org/metadata/${encodeURIComponent(doc.identifier)}`);
       if (!mr.ok) continue;
