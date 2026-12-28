@@ -145,7 +145,6 @@ async function jamendoSearch(env, q, limit) {
   }
 }
 
-
 async function appleSearch(q, limit) {
   if (!q.trim()) return [];
 
@@ -178,13 +177,6 @@ async function appleSearch(q, limit) {
     trackURL: t.trackViewUrl || "",
     playable: false
   }));
-}
-
-  const tracks = searches
-    .filter(r => r.status === "fulfilled")
-    .flatMap(r => r.value);
-
-  return [...new Map(tracks.map(t => [t.id, t])).values()];
 }
 
 async function musicBrainzSearch(q, limit) {
@@ -254,9 +246,6 @@ if (url.searchParams.get("includeJamendo") !== "false") {
   tasks.push({ source: "Jamendo", promise: jamendoSearch(env, q, limit) });
 }
 
-if (url.searchParams.get("includeMetadata") !== "false") {
-  tasks.push({ source: "MusicBrainz", promise: musicBrainzSearch(q, limit) });
-}
 
 const results = await Promise.allSettled(
   tasks.map(task => task.promise)
