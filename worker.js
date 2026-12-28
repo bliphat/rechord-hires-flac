@@ -290,8 +290,15 @@ function relevance(track) {
   if (title.includes(query)) return 80;
   if (artist.includes(query)) return 70;
 
-  const words = query.split(" ").filter(Boolean);
-  let score = 0;
+const words = query.split(" ").filter(Boolean);
+
+const combined = `${title} ${artist} ${album}`;
+
+if (words.some(word => !combined.includes(word))) {
+  return -1;
+}
+
+let score = 0;
 
   for (const word of words) {
     if (title.includes(word)) score += 10;
@@ -302,7 +309,9 @@ function relevance(track) {
   return score;
 }
 
-unique.sort((a, b) => {
+const relevant = unique.filter(t => relevance(t) >= 0);
+
+relevant.sort((a, b) => {
   const aPlayable = a.playable !== false && a.format !== "metadata";
   const bPlayable = b.playable !== false && b.format !== "metadata";
 
@@ -319,8 +328,8 @@ const metadataTracks = unique.filter(t =>
 );
 
 return json({
-  tracks: unique.slice(0, limit),
-  total: unique.length,
+  tracks: relevant.slice(0, limit),
+  total: relevant.length,
   errors
 });
     }
