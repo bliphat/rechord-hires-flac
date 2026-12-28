@@ -204,28 +204,38 @@ export default {
 const tasks = [];
 
 if (url.searchParams.get("includePersonal") !== "false") {
-  tasks.push(personalSearch(env, q, limit));
+  tasks.push({ source: "Personal", promise: personalSearch(env, q, limit) });
 }
 
 if (url.searchParams.get("includeArchive") !== "false") {
-  tasks.push(archiveSearch(q, limit));
+  tasks.push({ source: "Archive", promise: archiveSearch(q, limit) });
 }
 
 if (url.searchParams.get("includeJamendo") !== "false") {
-  tasks.push(jamendoSearch(env, q, limit));
+  tasks.push({ source: "Jamendo", promise: jamendoSearch(env, q, limit) });
 }
 
 if (url.searchParams.get("includeMetadata") !== "false") {
-  tasks.push(musicBrainzSearch(q, limit));
+  tasks.push({ source: "MusicBrainz", promise: musicBrainzSearch(q, limit) });
 }
 
-const results = await Promise.allSettled(tasks);
+const results = await Promise.allSettled(
+  tasks.map(task => task.promise)
+);
 
-for (const result of results) {
+let tracks = [];
+const errors = [];
+
+results.forEach((result, index) => {
   if (result.status === "fulfilled") {
     tracks.push(...result.value);
+  } else {
+    errors.push({
+      source: tasks[index].source,
+      error: String(result.reason)
+    });
   }
-}
+});
 
 const unique = [...new Map(
   tracks.map(t => [t.id, t])
@@ -233,7 +243,8 @@ const unique = [...new Map(
 
 return json({
   tracks: unique.slice(0, limit),
-  total: unique.length
+  total: unique.length,
+  errors
 });
     }
 
