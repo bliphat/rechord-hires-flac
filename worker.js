@@ -12,10 +12,10 @@ const MANIFEST = {
         { label: "Hi-Res when verified", value: "HI_RES_LOSSLESS" }
       ] },
     { key: "includeArchive", type: "toggle", label: "Search openly licensed Internet Archive audio", default: "true" },
-    { key: "includePersonal", type: "toggle", label: "Search my private FLAC library", default: "true" }
-{ key: "includeJamendo", type: "toggle",
+    { key: "includePersonal", type: "toggle", label: "Search my private FLAC library", default: "true" },
+    { key: "includeJamendo", type: "toggle",
   label: "Search Jamendo music", default: "true" },
-{ key: "includeMetadata", type: "toggle",
+    { key: "includeMetadata", type: "toggle",
   label: "Search worldwide music metadata", default: "true" }
   ]
 };
@@ -180,11 +180,6 @@ async function musicBrainzSearch(q, limit) {
     playable: false
   }));
 }
- catch {
-    return [];
-  }
-}
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -199,7 +194,6 @@ export default {
       const q = (url.searchParams.get("q") || "").trim();
       if (!q) return json({ tracks: [], total: 0 });
       const limit = Math.max(1, Math.min(Number(url.searchParams.get("limit") || 20), 30));
-      let tracks = [];
 
 const tasks = [];
 
