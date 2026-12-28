@@ -268,10 +268,14 @@ results.forEach((result, index) => {
   }
 });
 
-
 const unique = [...new Map(
   tracks.map(t => [t.id, t])
 ).values()];
+
+// Prefer complete recordings over short excerpts.
+const fullLength = unique.filter(t =>
+  !t.duration || t.duration >= 120
+);
 
 function relevance(track) {
   const normalize = value => String(value || "")
@@ -325,7 +329,7 @@ function relevance(track) {
   return 10;
 }
 
-const relevant = unique.filter(t => relevance(t) >= 0);
+const relevant = fullLength.filter(t => relevance(t) >= 0);
 
 relevant.sort((a, b) => {
   const aPlayable = a.playable !== false && a.format !== "metadata";
