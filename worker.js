@@ -268,11 +268,30 @@ results.forEach((result, index) => {
   }
 });
 
-const unique = [...new Map(
-  tracks.map(t => [t.id, t])
-).values()];
+const recordingMap = new Map();
 
-// Prefer complete recordings over short excerpts.
+for (const track of tracks) {
+  const cleanTitle = String(track.title || "")
+    .toLowerCase()
+    .replace(/\s*\(\d+:\d+\)\s*$/, "")
+    .replace(/[^a-z0-9]/g, "");
+
+  const artist = String(track.artist || "")
+    .toLowerCase()
+    .trim();
+
+  const key = `${artist}|${cleanTitle}`;
+
+  const existing = recordingMap.get(key);
+
+  if (!existing || (track.duration || 0) > (existing.duration || 0)) {
+    recordingMap.set(key, track);
+  }
+}
+
+const unique = [...recordingMap.values()];
+
+// Exclude very short excerpts.
 const fullLength = unique.filter(t =>
   !t.duration || t.duration >= 120
 );
