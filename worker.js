@@ -144,7 +144,6 @@ async function jamendoSearch(env, q, limit) {
     return [];
   }
 }
-musicBrainzSearch()
 async function musicBrainzSearch(q, limit) {
   if (!q.trim()) return [];
 
