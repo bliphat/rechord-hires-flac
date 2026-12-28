@@ -288,17 +288,41 @@ function relevance(track) {
   const album = normalize(track.album);
 
   if (!query) return 0;
-  if (title === query) return 100;
-  if (artist === query) return 90;
-  if (title.includes(query)) return 80;
-  if (artist.includes(query)) return 70;
 
-const words = query.split(" ").filter(Boolean);
+  const words = query.split(" ").filter(Boolean);
+  const allInTitle = words.every(w => title.includes(w));
+  const allInArtist = words.every(w => artist.includes(w));
+  const allInAlbum = words.every(w => album.includes(w));
 
-const combined = `${title} ${artist} ${album}`;
+  const combined = `${title} ${artist} ${album}`;
 
-if (words.some(word => !combined.includes(word))) {
-  return -1;
+  if (words.some(w => !combined.includes(w))) {
+    return -1;
+  }
+
+  // Exact matches receive the highest scores.
+  if (title === query) return 120;
+  if (artist === query) return 115;
+
+  // Complete phrase matches.
+  if (title.includes(query)) return 105;
+  if (artist.includes(query)) return 95;
+
+  // All search terms appear in the song title.
+  if (allInTitle) return 90;
+
+  // All search terms appear in the artist.
+  if (allInArtist) return 80;
+
+  // Song title and artist together contain all search terms.
+  if (words.every(w =>
+    title.includes(w) || artist.includes(w)
+  )) return 70;
+
+  // Album-only matches are less relevant.
+  if (allInAlbum) return 35;
+
+  return 10;
 }
 
 let score = 0;
