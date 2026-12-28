@@ -233,10 +233,8 @@ export default {
 const tasks = [];
 
 
-if (url.searchParams.get("includeMetadata") !== "false") {
-  tasks.push({ source: "Apple", promise: appleSearch(q, limit) });
-  tasks.push({ source: "MusicBrainz", promise: musicBrainzSearch(q, limit) });
-}
+// Apple and MusicBrainz temporarily paused.
+// Keep metadata settings for future reactivation.
 
 if (url.searchParams.get("includeArchive") !== "false") {
   tasks.push({ source: "Archive", promise: archiveSearch(q, limit) });
