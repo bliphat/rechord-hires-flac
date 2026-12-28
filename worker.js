@@ -13,6 +13,10 @@ const MANIFEST = {
       ] },
     { key: "includeArchive", type: "toggle", label: "Search openly licensed Internet Archive audio", default: "true" },
     { key: "includePersonal", type: "toggle", label: "Search my private FLAC library", default: "true" }
+{ key: "includeJamendo", type: "toggle",
+  label: "Search Jamendo music", default: "true" },
+{ key: "includeMetadata", type: "toggle",
+  label: "Search worldwide music metadata", default: "true" }
   ]
 };
 
@@ -105,6 +109,82 @@ if (!doc.identifier) continue;
   }
   return results;
 }
+async function jamendoSearch(env, q, limit) {
+  if (!env.JAMENDO_CLIENT_ID || !q.trim()) return [];
+
+  try {
+    const api = new URL("https://api.jamendo.com/v3.0/tracks/");
+    api.searchParams.set("client_id", env.JAMENDO_CLIENT_ID);
+    api.searchParams.set("format", "json");
+    api.searchParams.set("search", q);
+    api.searchParams.set("limit", String(Math.min(limit, 20)));
+    api.searchParams.set("audioformat", "flac");
+    api.searchParams.set("include", "licenses");
+
+    const response = await fetch(api);
+    if (!response.ok) return [];
+
+    const data = await response.json();
+    if (data?.headers?.status !== "success") return [];
+
+    return (data.results || []).map(t => ({
+      id: "jm:" + String(t.id),
+      title: String(t.name || "Untitled"),
+      artist: String(t.artist_name || "Unknown Artist"),
+      album: String(t.album_name || ""),
+      duration: Number(t.duration || 0),
+      artworkURL: t.album_image || t.image || undefined,
+      format: "flac",
+      audioQuality: "LOSSLESS",
+      source: "Jamendo",
+      licenseURL: t.license_ccurl || "",
+      playable: Boolean(t.audio)
+    }));
+  } catch {
+    return [];
+  }
+}
+musicBrainzSearch()
+async function musicBrainzSearch(q, limit) {
+  if (!q.trim()) return [];
+
+  try {
+    const api = new URL(
+      "https://musicbrainz.org/ws/2/recording/"
+    );
+
+    api.searchParams.set("query", q);
+    api.searchParams.set("fmt", "json");
+    api.searchParams.set("limit", String(Math.min(limit, 20)));
+
+    const response = await fetch(api, {
+      headers: {
+        "User-Agent": "ReChordHiResFLAC/1.1 (https://github.com/bliphat)"
+      }
+    });
+
+    if (!response.ok) return [];
+
+    const data = await response.json();
+
+    return (data.recordings || []).map(t => ({
+      id: "mb:" + String(t.id),
+      title: String(t.title || "Unknown Recording"),
+      artist: (t["artist-credit"] || [])
+        .map(a => a.name || a.artist?.name || "")
+        .filter(Boolean)
+        .join(""),
+      album: t.releases?.[0]?.title || "",
+      duration: Number(t.length || 0) / 1000,
+      format: "metadata",
+      audioQuality: "METADATA",
+      source: "MusicBrainz",
+      playable: false
+    }));
+  } catch {
+    return [];
+  }
+}
 
 export default {
   async fetch(request, env) {
@@ -121,16 +201,78 @@ export default {
       if (!q) return json({ tracks: [], total: 0 });
       const limit = Math.max(1, Math.min(Number(url.searchParams.get("limit") || 20), 30));
       let tracks = [];
-      if (url.searchParams.get("includePersonal") !== "false")
-        tracks.push(...await personalSearch(env, q, limit));
-      if (url.searchParams.get("includeArchive") !== "false" && tracks.length < limit)
-        tracks.push(...await archiveSearch(q, limit - tracks.length));
-      return json({ tracks: tracks.slice(0, limit), total: Math.min(tracks.length, limit) });
+
+const tasks = [];
+
+if (url.searchParams.get("includePersonal") !== "false") {
+  tasks.push(personalSearch(env, q, limit));
+}
+
+if (url.searchParams.get("includeArchive") !== "false") {
+  tasks.push(archiveSearch(q, limit));
+}
+
+if (url.searchParams.get("includeJamendo") !== "false") {
+  tasks.push(jamendoSearch(env, q, limit));
+}
+
+if (url.searchParams.get("includeMetadata") !== "false") {
+  tasks.push(musicBrainzSearch(q, limit));
+}
+
+const results = await Promise.allSettled(tasks);
+
+for (const result of results) {
+  if (result.status === "fulfilled") {
+    tracks.push(...result.value);
+  }
+}
+
+const unique = [...new Map(
+  tracks.map(t => [t.id, t])
+).values()];
+
+return json({
+  tracks: unique.slice(0, limit),
+  total: unique.length
+});
     }
 
     if (url.pathname.startsWith("/stream/")) {
       const id = decodeURIComponent(url.pathname.slice(8));
       try {
+if (id.startsWith("jm:")) {
+  if (!env.JAMENDO_CLIENT_ID)
+    return json({ error: "Jamendo is not configured" }, 503);
+
+  const trackId = id.slice(3);
+
+  const api = new URL("https://api.jamendo.com/v3.0/tracks/");
+  api.searchParams.set("client_id", env.JAMENDO_CLIENT_ID);
+  api.searchParams.set("format", "json");
+  api.searchParams.set("id", trackId);
+  api.searchParams.set("audioformat", "flac");
+
+  const response = await fetch(api);
+  if (!response.ok)
+    return json({ error: "Jamendo stream lookup failed" }, 502);
+
+  const data = await response.json();
+  const track = data.results?.[0];
+
+  if (!track?.audio)
+    return json({ error: "No playable audio available" }, 404);
+
+  return json({
+    url: track.audio,
+    format: "flac",
+    codec: "FLAC",
+    mimeType: "audio/flac",
+    manifest: "none",
+    encrypted: false,
+    quality: "LOSSLESS"
+  });
+}
         if (id.startsWith("ia:")) {
           const [identifier, filename] = dec(id.slice(3)).split("|");
           if (!identifier || !filename || !filename.toLowerCase().endsWith(".flac"))
