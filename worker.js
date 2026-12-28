@@ -325,17 +325,6 @@ function relevance(track) {
   return 10;
 }
 
-let score = 0;
-
-  for (const word of words) {
-    if (title.includes(word)) score += 10;
-    else if (artist.includes(word)) score += 8;
-    else if (album.includes(word)) score += 2;
-  }
-
-  return score;
-}
-
 const relevant = unique.filter(t => relevance(t) >= 0);
 
 relevant.sort((a, b) => {
