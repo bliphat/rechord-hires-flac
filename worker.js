@@ -231,7 +231,12 @@ export default {
       const limit = Math.max(1, Math.min(Number(url.searchParams.get("limit") || 20), 30));
 
 const tasks = [];
-
+if (url.searchParams.get("includePersonal") !== "false") {
+  tasks.push({
+    source: "Personal",
+    promise: personalSearch(env, q, limit)
+  });
+}
 
 // Apple and MusicBrainz temporarily paused.
 // Keep metadata settings for future reactivation.
