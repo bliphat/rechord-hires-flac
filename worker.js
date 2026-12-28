@@ -330,8 +330,6 @@ const metadataTracks = unique.filter(t =>
 
 return json({
   tracks: unique.slice(0, limit),
-  playableTracks: playableTracks.slice(0, limit),
-  metadataTracks: metadataTracks.slice(0, limit),
   total: unique.length,
   errors
 });
