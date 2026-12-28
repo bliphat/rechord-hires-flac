@@ -15,8 +15,8 @@ const MANIFEST = {
     { key: "includePersonal", type: "toggle", label: "Search my private FLAC library", default: "true" },
     { key: "includeJamendo", type: "toggle",
   label: "Search Jamendo music", default: "true" },
-    { key: "includeMetadata", type: "toggle",
-  label: "Search worldwide music metadata", default: "true" }
+{ key: "includeMetadata", type: "toggle",
+  label: "Search Apple and worldwide music catalogues", default: "true" }
   ]
 };
 
@@ -144,6 +144,48 @@ async function jamendoSearch(env, q, limit) {
     return [];
   }
 }
+
+async function appleSearch(q, limit) {
+  if (!q.trim()) return [];
+
+  const countries = ["ph", "us", "kr"];
+
+  const searches = await Promise.allSettled(
+    countries.map(async country => {
+      const api = new URL("https://itunes.apple.com/search");
+      api.searchParams.set("term", q);
+      api.searchParams.set("country", country);
+      api.searchParams.set("entity", "song");
+      api.searchParams.set("limit", String(Math.min(limit, 20)));
+
+      const response = await fetch(api);
+      if (!response.ok) throw new Error(`Apple ${country.toUpperCase()} HTTP ${response.status}`);
+
+      const data = await response.json();
+      return (data.results || []).map(t => ({
+        id: "apple:" + String(t.trackId),
+        title: String(t.trackName || "Unknown Track"),
+        artist: String(t.artistName || "Unknown Artist"),
+        album: String(t.collectionName || ""),
+        duration: Number(t.trackTimeMillis || 0) / 1000,
+        artworkURL: t.artworkUrl100 || undefined,
+        format: "metadata",
+        audioQuality: "METADATA",
+        source: "Apple Music Catalogue",
+        genre: String(t.primaryGenreName || ""),
+        trackURL: t.trackViewUrl || "",
+        playable: false
+      }));
+    })
+  );
+
+  const tracks = searches
+    .filter(r => r.status === "fulfilled")
+    .flatMap(r => r.value);
+
+  return [...new Map(tracks.map(t => [t.id, t])).values()];
+}
+
 async function musicBrainzSearch(q, limit) {
   if (!q.trim()) return [];
 
@@ -197,8 +239,10 @@ export default {
 
 const tasks = [];
 
-if (url.searchParams.get("includePersonal") !== "false") {
-  tasks.push({ source: "Personal", promise: personalSearch(env, q, limit) });
+
+if (url.searchParams.get("includeMetadata") !== "false") {
+  tasks.push({ source: "Apple", promise: appleSearch(q, limit) });
+  tasks.push({ source: "MusicBrainz", promise: musicBrainzSearch(q, limit) });
 }
 
 if (url.searchParams.get("includeArchive") !== "false") {
@@ -231,12 +275,63 @@ results.forEach((result, index) => {
   }
 });
 
+
 const unique = [...new Map(
   tracks.map(t => [t.id, t])
 ).values()];
 
+function relevance(track) {
+  const normalize = value => String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const query = normalize(q);
+  const title = normalize(track.title);
+  const artist = normalize(track.artist);
+  const album = normalize(track.album);
+
+  if (!query) return 0;
+  if (title === query) return 100;
+  if (artist === query) return 90;
+  if (title.includes(query)) return 80;
+  if (artist.includes(query)) return 70;
+
+  const words = query.split(" ").filter(Boolean);
+  let score = 0;
+
+  for (const word of words) {
+    if (title.includes(word)) score += 10;
+    else if (artist.includes(word)) score += 8;
+    else if (album.includes(word)) score += 2;
+  }
+
+  return score;
+}
+
+unique.sort((a, b) => {
+  const aPlayable = a.playable !== false && a.format !== "metadata";
+  const bPlayable = b.playable !== false && b.format !== "metadata";
+
+  if (aPlayable !== bPlayable) return aPlayable ? -1 : 1;
+  return relevance(b) - relevance(a);
+});
+
+const playableTracks = unique.filter(t =>
+  t.playable !== false && t.format !== "metadata"
+);
+
+const metadataTracks = unique.filter(t =>
+  t.playable === false || t.format === "metadata"
+);
+
 return json({
   tracks: unique.slice(0, limit),
+  playableTracks: playableTracks.slice(0, limit),
+  metadataTracks: metadataTracks.slice(0, limit),
   total: unique.length,
   errors
 });
