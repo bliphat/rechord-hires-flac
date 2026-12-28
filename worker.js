@@ -147,40 +147,40 @@ async function jamendoSearch(env, q, limit) {
 async function musicBrainzSearch(q, limit) {
   if (!q.trim()) return [];
 
-  try {
-    const api = new URL(
-      "https://musicbrainz.org/ws/2/recording/"
-    );
+  const api = new URL("https://musicbrainz.org/ws/2/recording/");
+  api.searchParams.set("query", q);
+  api.searchParams.set("fmt", "json");
+  api.searchParams.set("limit", String(Math.min(limit, 20)));
 
-    api.searchParams.set("query", q);
-    api.searchParams.set("fmt", "json");
-    api.searchParams.set("limit", String(Math.min(limit, 20)));
+  const response = await fetch(api, {
+    headers: {
+      "User-Agent": "ReChordHiResFLAC/1.1 (https://github.com/bliphat)",
+      "Accept": "application/json"
+    }
+  });
 
-    const response = await fetch(api, {
-      headers: {
-        "User-Agent": "ReChordHiResFLAC/1.1 (https://github.com/bliphat)"
-      }
-    });
+  if (!response.ok) {
+    throw new Error(`MusicBrainz HTTP ${response.status}`);
+  }
 
-    if (!response.ok) return [];
+  const data = await response.json();
 
-    const data = await response.json();
-
-    return (data.recordings || []).map(t => ({
-      id: "mb:" + String(t.id),
-      title: String(t.title || "Unknown Recording"),
-      artist: (t["artist-credit"] || [])
-        .map(a => a.name || a.artist?.name || "")
-        .filter(Boolean)
-        .join(""),
-      album: t.releases?.[0]?.title || "",
-      duration: Number(t.length || 0) / 1000,
-      format: "metadata",
-      audioQuality: "METADATA",
-      source: "MusicBrainz",
-      playable: false
-    }));
-  } catch {
+  return (data.recordings || []).map(t => ({
+    id: "mb:" + String(t.id),
+    title: String(t.title || "Unknown Recording"),
+    artist: (t["artist-credit"] || [])
+      .map(a => a.name || a.artist?.name || "")
+      .filter(Boolean)
+      .join(""),
+    album: t.releases?.[0]?.title || "",
+    duration: Number(t.length || 0) / 1000,
+    format: "metadata",
+    audioQuality: "METADATA",
+    source: "MusicBrainz",
+    playable: false
+  }));
+}
+ catch {
     return [];
   }
 }
