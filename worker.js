@@ -90,9 +90,12 @@ if (!doc.identifier) continue;
       const meta = await mr.json();
       const license = meta?.metadata?.licenseurl || meta?.metadata?.rights || "";
       if (!licenseAllowed(license)) continue;
-      const files = (meta.files || []).filter(f =>
-        String(f.name || "").toLowerCase().endsWith(".flac") && !f.private && f.source !== "metadata"
-      ).sort((a, b) => Number(b.size || 0) - Number(a.size || 0));
+     const files = (meta.files || []).filter(f =>
+  String(f.name || "").toLowerCase().endsWith(".flac") &&
+  String(f.format || "").toLowerCase().includes("flac") &&
+  !f.private &&
+  f.source !== "metadata"
+).sort((a, b) => Number(b.size || 0) - Number(a.size || 0));
       if (!files.length) continue;
       const file = files[0];
       results.push({
@@ -102,7 +105,7 @@ if (!doc.identifier) continue;
         album: String(doc.identifier),
         duration: Number(file.length || 0),
         artworkURL: `https://archive.org/services/img/${encodeURIComponent(doc.identifier)}`,
-        format: "flac", audioQuality: "LOSSLESS",
+        format: "flac", audioQuality: "UNVERIFIED",
         source: "Internet Archive (declared open license)", licenseURL: String(license)
       });
     } catch {}
@@ -414,11 +417,30 @@ if (id.startsWith("jm:")) {
           if (!identifier || !filename || !filename.toLowerCase().endsWith(".flac"))
             return json({ error: "Invalid track ID" }, 400);
           const path = filename.split("/").map(encodeURIComponent).join("/");
-          return json({
-  url: `https://archive.org/download/${encodeURIComponent(identifier)}/${path}`,
+   const downloadUrl =
+  `https://archive.org/download/${encodeURIComponent(identifier)}/${path}`;
+
+let contentType = "";
+
+try {
+  const head = await fetch(downloadUrl, {
+    method: "HEAD",
+    redirect: "follow"
+  });
+
+  if (head.ok) {
+    contentType = head.headers.get("content-type") || "";
+  }
+} catch {}
+
+const headerConfirmsFlac =
+  contentType.toLowerCase().includes("audio/flac");
+
+return json({
+  url: downloadUrl,
   format: "flac",
   codec: "FLAC",
-  mimeType: "audio/flac",
+  mimeType: headerConfirmsFlac ? "audio/flac" : "application/octet-stream",
   manifest: "none",
   encrypted: false,
   quality: "UNVERIFIED"
