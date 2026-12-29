@@ -412,39 +412,47 @@ if (id.startsWith("jm:")) {
     quality: "UNKNOWN"
   });
 }
-        if (id.startsWith("ia:")) {
-          const [identifier, filename] = dec(id.slice(3)).split("|");
-          if (!identifier || !filename || !filename.toLowerCase().endsWith(".flac"))
-            return json({ error: "Invalid track ID" }, 400);
-          const path = filename.split("/").map(encodeURIComponent).join("/");
-   const downloadUrl =
-  `https://archive.org/download/${encodeURIComponent(identifier)}/${path}`;
 
-let contentType = "";
+if (id.startsWith("ia:")) {
+  const [identifier, filename] = dec(id.slice(3)).split("|");
 
-try {
-  const head = await fetch(downloadUrl, {
-    method: "HEAD",
-    redirect: "follow"
+  if (!identifier || !filename || !filename.toLowerCase().endsWith(".flac"))
+    return json({ error: "Invalid track ID" }, 400);
+
+  const path = filename.split("/").map(encodeURIComponent).join("/");
+  const downloadUrl =
+    `https://archive.org/download/${encodeURIComponent(identifier)}/${path}`;
+
+  let verifiedFlac = false;
+
+  try {
+    const check = await fetch(downloadUrl, {
+      headers: { Range: "bytes=0-3" },
+      redirect: "follow"
+    });
+
+    if (check.ok || check.status === 206) {
+      const bytes = new Uint8Array(await check.arrayBuffer());
+
+      verifiedFlac =
+        bytes.length >= 4 &&
+        bytes[0] === 0x66 &&
+        bytes[1] === 0x4C &&
+        bytes[2] === 0x61 &&
+        bytes[3] === 0x43;
+    }
+  } catch {}
+
+  return json({
+    url: downloadUrl,
+    format: verifiedFlac ? "flac" : "unknown",
+    codec: verifiedFlac ? "FLAC" : "unknown",
+    mimeType: verifiedFlac ? "audio/flac" : "application/octet-stream",
+    manifest: "none",
+    encrypted: false,
+    quality: "UNVERIFIED",
+    verified: verifiedFlac
   });
-
-  if (head.ok) {
-    contentType = head.headers.get("content-type") || "";
-  }
-} catch {}
-
-const headerConfirmsFlac =
-  contentType.toLowerCase().includes("audio/flac");
-
-return json({
-  url: downloadUrl,
-  format: "flac",
-  codec: "FLAC",
-  mimeType: headerConfirmsFlac ? "audio/flac" : "application/octet-stream",
-  manifest: "none",
-  encrypted: false,
-  quality: "UNVERIFIED"
-});
         }
         if (id.startsWith("r2:") && env.MUSIC) {
           const key = dec(id.slice(3));
