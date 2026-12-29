@@ -436,16 +436,31 @@ let archiveContentRange = "";
 archiveStatus = check.status;
 archiveContentType = check.headers.get("content-type") || "";
 archiveContentRange = check.headers.get("content-range") || "";
-    if (check.ok || check.status === 206) {
-      const bytes = new Uint8Array(await check.arrayBuffer());
+if (check.ok && check.body) {
+  const reader = check.body.getReader();
+  const firstBytes = [];
 
-      verifiedFlac =
-        bytes.length >= 4 &&
-        bytes[0] === 0x66 &&
-        bytes[1] === 0x4C &&
-        bytes[2] === 0x61 &&
-        bytes[3] === 0x43;
+  try {
+    while (firstBytes.length < 4) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      for (const byte of value) {
+        firstBytes.push(byte);
+        if (firstBytes.length === 4) break;
+      }
     }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+
+  verifiedFlac =
+    firstBytes.length === 4 &&
+    firstBytes[0] === 0x66 &&
+    firstBytes[1] === 0x4C &&
+    firstBytes[2] === 0x61 &&
+    firstBytes[3] === 0x43;
+}
   } catch {}
 
   return json({
