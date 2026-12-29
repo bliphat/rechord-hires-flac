@@ -137,8 +137,8 @@ async function jamendoSearch(env, q, limit) {
       album: String(t.album_name || ""),
       duration: Number(t.duration || 0),
       artworkURL: t.album_image || t.image || undefined,
-      format: "flac",
-      audioQuality: "LOSSLESS",
+      format: "unknown",
+      audioQuality: "UNKNOWN",
       source: "Jamendo",
       licenseURL: t.license_ccurl || "",
       playable: Boolean(t.audio)
