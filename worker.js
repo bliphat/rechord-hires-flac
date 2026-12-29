@@ -401,12 +401,12 @@ if (id.startsWith("jm:")) {
 
   return json({
     url: track.audio,
-    format: "flac",
-    codec: "FLAC",
-    mimeType: "audio/flac",
+    format: "unknown",
+    codec: "unknown",
+    mimeType: "audio/mpeg",
     manifest: "none",
     encrypted: false,
-    quality: "LOSSLESS"
+    quality: "UNKNOWN"
   });
 }
         if (id.startsWith("ia:")) {
@@ -414,18 +414,30 @@ if (id.startsWith("jm:")) {
           if (!identifier || !filename || !filename.toLowerCase().endsWith(".flac"))
             return json({ error: "Invalid track ID" }, 400);
           const path = filename.split("/").map(encodeURIComponent).join("/");
-          return json({ url: `https://archive.org/download/${encodeURIComponent(identifier)}/${path}`,
-            format: "flac", codec: "FLAC", mimeType: "audio/flac", manifest: "none",
-            encrypted: false, quality: "LOSSLESS" });
+          return json({
+  url: `https://archive.org/download/${encodeURIComponent(identifier)}/${path}`,
+  format: "flac",
+  codec: "FLAC",
+  mimeType: "audio/flac",
+  manifest: "none",
+  encrypted: false,
+  quality: "UNVERIFIED"
+});
         }
         if (id.startsWith("r2:") && env.MUSIC) {
           const key = dec(id.slice(3));
           if (!key.toLowerCase().endsWith(".flac") || key.includes("..") || key.startsWith("/"))
             return json({ error: "Invalid library key" }, 400);
           if (!await env.MUSIC.head(key)) return json({ error: "Track not found" }, 404);
-          return json({ url: `${url.origin}/library/${encodeURIComponent(id.slice(3))}`,
-            format: "flac", codec: "FLAC", mimeType: "audio/flac", manifest: "none",
-            encrypted: false, quality: "LOSSLESS" });
+          return json({
+  url: `${url.origin}/library/${encodeURIComponent(id.slice(3))}`,
+  format: "flac",
+  codec: "FLAC",
+  mimeType: "audio/flac",
+  manifest: "none",
+  encrypted: false,
+  quality: "UNVERIFIED"
+});
         }
       } catch {}
       return json({ error: "Track not found" }, 404);
