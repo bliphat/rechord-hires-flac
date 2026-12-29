@@ -423,14 +423,19 @@ if (id.startsWith("ia:")) {
   const downloadUrl =
     `https://archive.org/download/${encodeURIComponent(identifier)}/${path}`;
 
-  let verifiedFlac = false;
+let verifiedFlac = false;
+let archiveStatus = 0;
+let archiveContentType = "";
+let archiveContentRange = "";
 
   try {
     const check = await fetch(downloadUrl, {
       headers: { Range: "bytes=0-3" },
       redirect: "follow"
     });
-
+archiveStatus = check.status;
+archiveContentType = check.headers.get("content-type") || "";
+archiveContentRange = check.headers.get("content-range") || "";
     if (check.ok || check.status === 206) {
       const bytes = new Uint8Array(await check.arrayBuffer());
 
@@ -450,8 +455,13 @@ if (id.startsWith("ia:")) {
     mimeType: verifiedFlac ? "audio/flac" : "application/octet-stream",
     manifest: "none",
     encrypted: false,
-    quality: "UNVERIFIED",
-    verified: verifiedFlac
+quality: "UNVERIFIED",
+verified: verifiedFlac,
+diagnostics: {
+  status: archiveStatus,
+  contentType: archiveContentType,
+  contentRange: archiveContentRange
+}
   });
         }
         if (id.startsWith("r2:") && env.MUSIC) {
