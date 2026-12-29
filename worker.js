@@ -90,14 +90,19 @@ if (!doc.identifier) continue;
       const meta = await mr.json();
       const license = meta?.metadata?.licenseurl || meta?.metadata?.rights || "";
       if (!licenseAllowed(license)) continue;
-     const files = (meta.files || []).filter(f =>
+const files = (meta.files || []).filter(f =>
   String(f.name || "").toLowerCase().endsWith(".flac") &&
   String(f.format || "").toLowerCase().includes("flac") &&
   !f.private &&
   f.source !== "metadata"
 ).sort((a, b) => Number(b.size || 0) - Number(a.size || 0));
-      if (!files.length) continue;
-      const file = files[0];
+
+if (!files.length) continue;
+
+// Use the exact filename returned by Archive.org metadata.
+const file = files.find(f =>
+  f.name === "20120420_Chopin_Nocturne_op9-2_amplified.flac"
+) || files[0];
       results.push({
         id: "ia:" + enc(doc.identifier + "|" + file.name),
         title: String(doc.title || doc.identifier),
